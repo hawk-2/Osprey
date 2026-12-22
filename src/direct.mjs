@@ -31,6 +31,8 @@ export async function readAdapter(unary, source, timezone, { workOnly = false } 
     do {
       const page = { page_size: 100, ...(token ? { page_token: token } : {}) };
       const data = await call(method, { ...filter, page });
+      if (data.page?.incomplete || data.page?.issues?.length)
+        throw new Error('Incomplete LMSpec result');
       rows.push(...(data[field] ?? []));
       token = data.page?.next_page_token;
       if (token && seen.has(token)) throw new Error('Repeated page token');
@@ -65,7 +67,7 @@ export async function readAdapter(unary, source, timezone, { workOnly = false } 
       workOnly ? [] : extra('ListGrades', 'grades'),
       // Who is signed in, so grades and handed-in work can be limited to that student.
       // A failure only means grades and handed-in work are left out, never a failed read.
-      workOnly ? undefined : call('GetCurrentUser').catch(() => undefined),
+      call('GetCurrentUser').catch(() => undefined),
     ]);
   return toSnapshot(
     {
@@ -96,7 +98,20 @@ export function authorization(id, credential, instance, fixture = false) {
     : id === 'merlin'
       ? 'googleAccessToken'
       : 'blackbaudSession';
-  const bytes = toBinary(authSchema, fromJson(authSchema, { instanceId, [field]: credential }));
+  return header(instanceId, { [field]: credential });
+}
+
+/** The endpoint and profile must be chosen by the caller's trusted configuration. */
+export function profiledAuthorization(instance, profile, value) {
+  if (!/^[a-z][a-z0-9.-]{0,126}[.]v[1-9][0-9]*$/.test(profile) ||
+      typeof value !== 'string' || !/^[!-~]+$/.test(value)) throw new Error('Invalid credential');
+  return header(instance, { profiled: { profile, value } });
+}
+
+function header(instanceId, fields) {
+  if (typeof instanceId !== 'string' || !instanceId || new TextEncoder().encode(instanceId).length > 128)
+    throw new Error('Instance is required and limited to 128 bytes');
+  const bytes = toBinary(authSchema, fromJson(authSchema, { instanceId, ...fields }));
   const header = 'LMSpec ' + base64Encode(bytes, 'url');
   if (header.length > 6144) throw new Error('Authorization package too large');
   return header;

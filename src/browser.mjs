@@ -1,6 +1,6 @@
 import { createGrpcWebTransport } from '@connectrpc/connect-web';
 import { fromBinary, toBinary } from '@bufbuild/protobuf';
-import { readAdapter, authorization } from './direct.mjs';
+import { readAdapter, authorization, profiledAuthorization } from './direct.mjs';
 
 export async function readBrowser(source, endpoint, token, options = {}) {
   const url = new URL(endpoint);
@@ -19,7 +19,9 @@ export async function readBrowser(source, endpoint, token, options = {}) {
       rpc,
       undefined,
       15000,
-      token ? { authorization: authorization(source.id, token, source.instance) } : {},
+      token ? { authorization: options.credentialProfile
+        ? profiledAuthorization(source.instance, options.credentialProfile, token)
+        : authorization(source.id, token, source.instance) } : {},
       fromBinary(rpc.input, bytes),
     );
     return toBinary(rpc.output, result.message);

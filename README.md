@@ -28,7 +28,7 @@ const visible = keepCached(previousSnapshot, next);
 
 `assignmentCapabilities`, `assignmentOperation` and `progressValues` implement the gateway's assignment operations over injected provider calls. `readCorvusAssignment` performs direct gRPC-Web assignment reads and progress changes using the supplied endpoint, instance, headers and fetch. `CorvusOptions`, `AssignmentDetail` and `registry` are also exported.
 
-Assignment courses are labeled from their sections. There is no separate course list or calendar event reader. The protobuf descriptor in `schema.generated.mjs` is built from the LMSpec protocol files; the generator is not included.
+Assignment courses are labeled from their sections. There is no separate course list or calendar event reader. The protobuf descriptor in `schema.generated.mjs` is built from the LMSpec protocol files; run `node tools/schema.mjs ../LMSpec` to refresh it from the pinned descriptor. Set `credentialProfile` in trusted browser configuration for LMSpec 1.1 endpoints, or call `profiledAuthorization(instance, profile, value)` directly. Legacy peers keep the original credential arms.
 
 ## Development
 

@@ -5,7 +5,7 @@ import type { JsonValue } from '@bufbuild/protobuf';
 import { FileDescriptorSetSchema } from '@bufbuild/protobuf/wkt';
 import { base64Decode } from '@bufbuild/protobuf/wire';
 import schema from '../src/schema.generated.mjs';
-import { authorization, readAdapter, readBrowser, toSnapshot, assignmentOperation, assignmentCapabilities } from '../src/index.ts';
+import { authorization, profiledAuthorization, readAdapter, readBrowser, toSnapshot, assignmentOperation, assignmentCapabilities } from '../src/index.ts';
 
 const registry = createFileRegistry(fromBinary(FileDescriptorSetSchema, base64Decode(schema)));
 const ref = (id: string) => ({ resource_id: id });
@@ -126,4 +126,33 @@ test('adapter reads student topics, materials and grades, and tolerates unsuppor
   assert.equal(bare.assignments[0].topic, undefined);
   assert.equal(bare.assignments[0].grade, undefined);
   assert.deepEqual(bare.materials, []);
+});
+
+test('profiled credential matches LMSpec Python and TS fixture', () => {
+  const h = profiledAuthorization('school', 'org.lmspec.fixture.v1', 'Alice');
+  assert.equal(Buffer.from(h.slice(7), 'base64url').toString('hex'),
+    '0a067363686f6f6c2a1e0a156f72672e6c6d737065632e666978747572652e76311205416c696365');
+  assert.throws(() => profiledAuthorization('school','unknown','x'));
+  assert.throws(() => profiledAuthorization('é'.repeat(65),'org.test.v1','x'));
+});
+
+test('incomplete pages never produce a complete snapshot', async () => {
+  await assert.rejects(readAdapter(async (_path, _data, rpc) =>
+    toBinary(rpc.output, fromJson(rpc.output, { page: { incomplete: true } })),
+    { id: 'x', name: 'X' }, 'UTC'), /Incomplete LMSpec result/);
+});
+
+test('effective deadline and completion belong to the current student', () => {
+  const records = {
+    student: 'me', sections: [], announcements: [],
+    assignments: [{ metadata: meta('a'), title: 'Task', section: ref('s'), due_at: '2026-01-02T12:00:00Z' }],
+    studentAssignments: [
+      { assignment: ref('a'), student: ref('me'), effective_due_at: '2026-01-03T12:00:00Z' },
+      { assignment: ref('a'), student: ref('other'), progress: 'PROGRESS_STATUS_COMPLETED' },
+    ],
+    submissions: [{ assignment: ref('a'), author: ref('other'), status: 'SUBMISSION_STATUS_RETURNED' }],
+  };
+  const snapshot = toSnapshot(records, { id: 'x', name: 'X' }, 'UTC');
+  assert.equal(snapshot.assignments[0].status, 'open');
+  assert.equal(snapshot.assignments[0].due?.date, '2026-01-03');
 });

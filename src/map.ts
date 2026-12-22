@@ -173,8 +173,8 @@ function topicsByClass(raw: RawRecords) {
 export function topicGaps(raw: RawRecords) {
   const byClass = topicsByClass(raw);
   const listed = new Set((raw.topics ?? []).filter((t) => t.title).map((t) => `${idOf(t.section)}/${idOf(t.metadata?.ref)}`));
-  const done = new Set(raw.studentAssignments.filter((s) => s.progress === 'PROGRESS_STATUS_COMPLETED').map((s) => idOf(s.assignment)));
-  const returned = new Set(raw.submissions.filter((s) => s.status === 'SUBMISSION_STATUS_RETURNED').map((s) => idOf(s.assignment)));
+  const done = new Set(raw.studentAssignments.filter((s) => (!s.student || (raw.student && idOf(s.student) === raw.student)) && s.progress === 'PROGRESS_STATUS_COMPLETED').map((s) => idOf(s.assignment)));
+  const returned = new Set(raw.submissions.filter((s) => (!s.author || (raw.student && idOf(s.author) === raw.student)) && s.status === 'SUBMISSION_STATUS_RETURNED').map((s) => idOf(s.assignment)));
   const groups = new Map();
   for (const a of raw.assignments) {
     const classId = idOf(a.section);
@@ -200,10 +200,12 @@ export function toSnapshot(raw: RawRecords, source: MapperSource, timezone: stri
   // Ids are prefixed so two providers can't collide.
   const scoped = (id: string) => `${source.id}:${id}`;
   const courses = new Map(raw.sections.map((s) => [idOf(s.metadata.ref), s.title || 'Class']));
-  const studentAssignments = new Map(raw.studentAssignments.map((s) => [idOf(s.assignment), s]));
+  const studentAssignments = new Map(raw.studentAssignments
+    .filter((s) => !s.student || (raw.student && idOf(s.student) === raw.student))
+    .map((s) => [idOf(s.assignment), s]));
   const returned = new Set(
     raw.submissions
-      .filter((s) => s.status === 'SUBMISSION_STATUS_RETURNED')
+      .filter((s) => (!s.author || (raw.student && idOf(s.author) === raw.student)) && s.status === 'SUBMISSION_STATUS_RETURNED')
       .map((s) => idOf(s.assignment)),
   );
   // Topics, materials and grades only add detail, so a provider may send none of them.
@@ -248,7 +250,7 @@ export function toSnapshot(raw: RawRecords, source: MapperSource, timezone: stri
       course: courses.get(idOf(a.section)) ?? 'Class',
       source: source.name,
       status,
-      due: localDue(a.due_at, timezone),
+      due: localDue(studentAssignment?.effective_due_at ?? a.due_at, timezone),
       ...assignmentContent(a),
       ...(source.id === 'corvus' && studentAssignment ? {
         progress: readProgress(studentAssignment.progress),
