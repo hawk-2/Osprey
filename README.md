@@ -18,7 +18,7 @@ const visible = keepCached(previousSnapshot, next);
 
 `toSnapshot`, `localDue`, `assignmentContent`, `readProgress`, `topicGaps` and `optional` map LMSpec records and handle optional connector methods. `MapperSource` and `RawRecords` describe mapper inputs. `allowedRequest` checks the local host and origin rules used by the gateway.
 
-`startSignIn`, `finishSignIn`, `renewSignIn`, `getSnapshot`, `loadSnapshot`, `updateAssignmentProgress`, `connectWithRetry`, `isLocalGateway`, `isBlackbaudCallback` and `isGoogleBlock` implement the gateway account protocol. `AccountError`, `AccountFailure`, `Account`, `Blackbaud` and `Progress` describe account state and failures. Fetch is supplied by the caller. `loadSnapshot` waits for the caller to save a rotated renewal before using it. `connectWithRetry` accepts an optional sleep function.
+`startSignIn`, `finishSignIn`, `renewSignIn`, `getSnapshot`, `loadSnapshot`, `getAssignment`, `getFile`, `updateAssignmentProgress`, `connectWithRetry`, `isLocalGateway`, `isBlackbaudCallback` and `isGoogleBlock` implement the gateway account protocol. `AccountError`, `AccountFailure`, `Account`, `Blackbaud` and `Progress` describe account state and failures. Fetch is supplied by the caller. `loadSnapshot` waits for the caller to save a rotated renewal before using it. `connectWithRetry` accepts an optional sleep function.
 
 `readSnapshot`, `keepCached`, `withProgress` and `staleSources` normalize snapshots and preserve records from failed sources. The exported snapshot types include `Snapshot`, `SourceStatus`, `AssignmentCapabilities`, `Assignment`, `AssignmentProgress`, `AssignmentGrade`, `Due`, `Announcement` and `Material`.
 

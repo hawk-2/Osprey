@@ -114,6 +114,7 @@ export function assignmentContent(assignment: any) {
   return {
     instructions: textOf(assignment.instructions) || undefined,
     resources: blocks.flatMap((block: any) => block.file?.filename ? [block.file.filename] : []),
+    files: blocks.flatMap((block: any) => block.file?.filename && idOf(block.file.ref) ? [{ id: idOf(block.file.ref), name: block.file.filename as string }] : []),
   };
 }
 

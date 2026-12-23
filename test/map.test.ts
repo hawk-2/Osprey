@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'bun:test';
-import { localDue, optional, topicGaps, toSnapshot } from '../src/map.ts';
+import { assignmentContent, localDue, optional, topicGaps, toSnapshot } from '../src/map.ts';
 
 
 {
@@ -478,6 +478,14 @@ test('Blackbaud progress comes from the student assignment, and only for Blackba
   // No student assignment, no progress.
   const none = toSnapshot({ ...raw, studentAssignments: [] }, corvus, 'UTC').assignments;
   assert.ok(none.every((a: any) => !('progress' in a)));
+});
+
+test('attached files keep their IDs, and a file without one is only named', () => {
+  const content = assignmentContent({
+    instructions: { blocks: [{ file: { ref: ref('f1'), filename: 'notes.pdf' } }, { file: { filename: 'old.doc' } }] },
+  });
+  assert.deepEqual(content.files, [{ id: 'f1', name: 'notes.pdf' }]);
+  assert.deepEqual(content.resources, ['notes.pdf', 'old.doc']);
 });
 
 }

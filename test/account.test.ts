@@ -5,6 +5,8 @@ import {
   AccountError,
   connectWithRetry,
   finishSignIn,
+  getAssignment,
+  getFile,
   getSnapshot,
   isBlackbaudCallback,
   isGoogleBlock,
@@ -258,4 +260,36 @@ test('start and renew are retried after a failed connection, but finishing a sig
   };
   await assert.rejects(finishSignIn(failing, BASE, 'T', 'A', 'https://cb'), (e: unknown) => e instanceof AccountError && e.kind === 'unavailable');
   assert.deepEqual(attempts, ['finish'], 'the single-use address is sent once');
+});
+
+test('an assignment comes back with its instructions and only well-formed files', async () => {
+  const { calls, fetchFn } = scripted([
+    json(200, {
+      instructions: 'Read chapter 4.',
+      resources: ['notes.pdf', 7],
+      files: [{ id: 'f1', name: 'notes.pdf' }, { id: 'f2' }, null],
+    }),
+  ]);
+  const content = await getAssignment(fetchFn, BASE, account, 'a1');
+  assert.deepEqual(content, {
+    instructions: 'Read chapter 4.',
+    resources: ['notes.pdf'],
+    files: [{ id: 'f1', name: 'notes.pdf' }],
+  });
+  assert.equal(calls[0].url, `${BASE}/api/blackbaud/assignment`);
+  assert.deepEqual(JSON.parse(String(calls[0].init?.body)), { id: 'a1' });
+});
+
+test('an attached file comes back as bytes, or nothing when the school cannot send it', async () => {
+  const { calls, fetchFn } = scripted([new Response(new Uint8Array([37, 80, 68, 70])), json(422, {})]);
+  assert.deepEqual([...(await getFile(fetchFn, BASE, account, 'f1'))!], [37, 80, 68, 70]);
+  assert.equal(await getFile(fetchFn, BASE, account, 'f1'), undefined);
+  assert.equal(calls[0].url, `${BASE}/api/blackbaud/file`);
+});
+
+test('an expired sign-in stops assignment and file reads', async () => {
+  const { fetchFn } = scripted([json(401, {}), json(403, {})]);
+  const expired = (error: unknown) => error instanceof AccountError && error.kind === 'expired';
+  await assert.rejects(getAssignment(fetchFn, BASE, account, 'a1'), expired);
+  await assert.rejects(getFile(fetchFn, BASE, account, 'f1'), expired);
 });
